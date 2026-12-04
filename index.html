@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Análise de Custos</title>
+<style>
+:root{--bg:#0a1020;--panel:#111a30;--panel2:#16213d;--line:#243457;--tx:#e6ecf8;--mut:#8fa0c4;--bl:#3b82f6;--bl2:#1e3a8a;--ye:#d4a017;--ye2:#8a6a0a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;min-height:100vh}
+aside{width:240px;background:var(--panel);border-right:1px solid var(--line);padding:22px 16px;flex-shrink:0}
+.logo{font-weight:800;font-size:20px;letter-spacing:.5px;margin-bottom:28px}.logo span{color:var(--ye)}
+.nav{width:100%;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid var(--bl);background:linear-gradient(90deg,var(--bl2),#14214a);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+main{flex:1;padding:28px;min-width:0}
+h1{margin:0 0 6px;font-size:24px;color:var(--ye);letter-spacing:.5px}.sub{color:var(--mut);margin:0 0 22px;font-size:14px}
+.home{border:1px dashed var(--line);border-radius:14px;padding:40px;text-align:center;color:var(--mut)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.drop{background:var(--panel);border:2px dashed var(--bl2);border-radius:14px;padding:24px;text-align:center;cursor:pointer;transition:.2s;min-height:170px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px}
+.drop:hover,.drop.on{border-color:var(--ye);background:var(--panel2)}
+.drop b{color:var(--bl)}.drop .fn{color:var(--ye);font-weight:600;word-break:break-all}.drop small{color:var(--mut)}
+.btn{margin-top:22px;padding:14px 28px;border:0;border-radius:10px;background:linear-gradient(90deg,var(--ye2),var(--ye));color:#0a1020;font-weight:800;font-size:15px;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:not-allowed}.btn.b{background:linear-gradient(90deg,var(--bl2),var(--bl));color:#fff}
+#msg{margin-top:14px;color:var(--mut);font-size:14px;min-height:20px}#msg.err{color:#f59e8b}
+.modal{position:fixed;inset:0;background:rgba(3,6,14,.8);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px;width:100%;max-width:440px;text-align:center}
+.box h2{margin:0 0 6px;color:var(--ye)}.box p{color:var(--mut);margin:0 0 18px}
+.box .btn{display:block;width:100%;margin:10px 0 0}.box .x{background:none;color:var(--mut);border:1px solid var(--line)}
+.view{max-width:900px;height:90vh;display:flex;flex-direction:column}.view iframe{flex:1;border:0;border-radius:8px;background:#fff;margin-top:10px}
+@media(max-width:760px){body{flex-direction:column}aside{width:100%;padding:12px;display:flex;align-items:center;gap:14px}.logo{margin:0}.nav{width:auto}main{padding:16px}.row{grid-template-columns:1fr}}
+</style></head><body>
+<aside><div class="logo">ANÁLISE <span>DE CUSTOS</span></div><button class="nav" onclick="show()">📊 ANÁLISE</button></aside>
+<main>
+<div id="home" class="home">Selecione <b style="color:var(--ye)">ANÁLISE</b> no menu lateral para começar.</div>
+<section id="tela" style="display:none">
+<h1>COMPARATIVO DE CUSTO</h1><p class="sub">Anexe dois documentos (Excel, Word ou PDF) para comparar. Documento 1 = período anterior, Documento 2 = período atual.</p>
+<div class="row">
+<label class="drop" id="d1"><input type="file" hidden accept=".xlsx,.xls,.csv,.docx,.pdf"><div style="font-size:30px">📁</div><b>DOCUMENTO 1 (anterior)</b><span class="fn">Clique ou arraste o arquivo</span><small>Excel, Word ou PDF</small></label>
+<label class="drop" id="d2"><input type="file" hidden accept=".xlsx,.xls,.csv,.docx,.pdf"><div style="font-size:30px">📁</div><b>DOCUMENTO 2 (atual)</b><span class="fn">Clique ou arraste o arquivo</span><small>Excel, Word ou PDF</small></label>
+</div>
+<button class="btn" id="go" disabled onclick="run()">EXECUTAR ANÁLISE</button><div id="msg"></div>
+</section></main>
+<div class="modal" id="m1"><div class="box"><h2>Relatório gerado ✔</h2><p>O que deseja fazer com o relatório?</p>
+<button class="btn b" onclick="viewPdf()">👁 Visualizar</button><button class="btn" onclick="printPdf()">🖨 Imprimir</button><button class="btn b" onclick="savePdf()">💾 Salvar</button><button class="btn x" onclick="closeM()">Fechar</button></div></div>
+<div class="modal" id="m2"><div class="box view"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Pré-visualização</h2><button class="btn x" style="margin:0;width:auto;padding:8px 16px" onclick="m2.classList.remove('on')">Voltar</button></div><iframe id="fr"></iframe></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),files={};let pdfBlob=null,pdfUrl=null;
+function show(){$('home').style.display='none';$('tela').style.display='block'}
+['d1','d2'].forEach(id=>{const el=$(id),inp=el.querySelector('input');
+ inp.onchange=()=>setF(id,inp.files[0]);
+ el.ondragover=e=>{e.preventDefault();el.classList.add('on')};el.ondragleave=()=>el.classList.remove('on');
+ el.ondrop=e=>{e.preventDefault();el.classList.remove('on');setF(id,e.dataTransfer.files[0])}});
+function setF(id,f){if(!f)return;files[id]=f;$(id).querySelector('.fn').textContent=f.name;$('go').disabled=!(files.d1&&files.d2)}
+function num(s){if(typeof s==='number')return s;s=String(s).replace(/R\$|\s/g,'');if(!/\d/.test(s))return NaN;
+ if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');const n=parseFloat(s);return isNaN(n)?NaN:n}
+const norm=s=>String(s).trim().toUpperCase().replace(/\s+/g,' ');
+function fromAoa(a){let h=-1,c={};
+ for(let i=0;i<Math.min(a.length,20);i++){const r=a[i].map(x=>String(x||'').toLowerCase());
+  const n=r.findIndex(x=>/produto|descri|item|material|nome/.test(x));
+  if(n>=0&&r.some(x=>/valor|total|custo|pre[cç]o|d[eé]bito/.test(x))){h=i;c.n=n;c.f=r.findIndex(x=>/fornec|cliente|favorec/.test(x));
+   const v=r.map((x,j)=>/total/.test(x)?j:-1).filter(j=>j>=0)[0];c.v=v!==undefined?v:r.findIndex(x=>/valor|custo|pre[cç]o|d[eé]bito/.test(x));
+   c.q=r.findIndex(x=>/qtd|quant/.test(x));break}}
+ const out=[];
+ for(let i=h+1;i<a.length;i++){const r=a[i];if(!r)continue;let name,val,sup='—',q=NaN;
+  if(h>=0){name=r[c.n];val=num(r[c.v]);if(c.f>=0&&r[c.f])sup=r[c.f];if(c.q>=0)q=num(r[c.q])}
+  else{name=r.find(x=>typeof x==='string'&&/[A-Za-zÀ-ú]/.test(x));const ns=r.map(num).filter(x=>!isNaN(x));val=ns[ns.length-1];}
+  if(name&&!isNaN(val)&&!/^total/i.test(String(name).trim()))out.push({n:norm(name),f:norm(sup),v:val,q})}
+ return out}
+function fromText(t){const out=[];t.split(/\n/).forEach(l=>{const m=l.trim().match(/^(.*?[A-Za-zÀ-ú].*?)\s+(?:R\$\s*)?(-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+[.,]\d{2})\s*$/);
+ if(m&&!/^total/i.test(m[1])){const v=num(m[2]);if(!isNaN(v))out.push({n:norm(m[1]),f:'—',v,q:NaN})}});return out}
+async function readDoc(f){const ext=f.name.split('.').pop().toLowerCase(),buf=await f.arrayBuffer();
+ if(['xlsx','xls','csv'].includes(ext)){const wb=XLSX.read(buf,{type:'array'});let all=[];
+  wb.SheetNames.forEach(s=>{all=all.concat(fromAoa(XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1,raw:true,defval:''})))});return all}
+ if(ext==='docx'){const r=await mammoth.extractRawText({arrayBuffer:buf});return fromText(r.value)}
+ if(ext==='pdf'){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;let txt='';
+  for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),tc=await pg.getTextContent(),rows={};
+   tc.items.forEach(it=>{const y=Math.round(it.transform[5]/3);(rows[y]=rows[y]||[]).push(it)});
+   Object.keys(rows).sort((a,b)=>b-a).forEach(y=>{txt+=rows[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ')+'\n'})}
+  return fromText(txt)}
+ throw new Error('Formato não suportado')}
+function agg(rows,key){const m={};rows.forEach(r=>{const k=r[key];if(!k||k==='—')return;const o=m[k]=m[k]||{n:k,v:0,q:0,hq:false,f:r.f};o.v+=r.v;if(!isNaN(r.q)){o.q+=r.q;o.hq=true}});return m}
+function cmp(A,B){const ks=new Set([...Object.keys(A),...Object.keys(B)]);const out=[];
+ ks.forEach(k=>{const a=A[k],b=B[k],va=a?a.v:0,vb=b?b.v:0,d=vb-va,p=va?d/Math.abs(va)*100:(vb?100:0);let why;
+  if(!a)why='Item novo: não constava em '+files.d1.name+'.';else if(!b)why='Item ausente em '+files.d2.name+' (sem lançamento no período).';
+  else if(a.hq&&b.hq&&a.q&&b.q){const ua=a.v/a.q,ub=b.v/b.q,up=(ub-ua)/ua*100,qp=(b.q-a.q)/a.q*100;
+   why=`Preço unitário ${up>=0?'subiu':'caiu'} ${Math.abs(up).toFixed(1)}% e quantidade ${qp>=0?'aumentou':'diminuiu'} ${Math.abs(qp).toFixed(1)}%.`}
+  else why=d>=0?'Aumento do valor total lançado; documentos sem quantidade para separar preço de volume.':'Redução do valor total lançado; documentos sem quantidade para separar preço de volume.';
+  out.push({n:k,f:(b||a).f,va,vb,d,p,why})});return out}
+const R=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const P=v=>(v>=0?'+':'')+v.toFixed(1).replace('.',',')+'%';
+async function run(){const msg=$('msg');msg.className='';msg.textContent='Lendo documentos e analisando...';$('go').disabled=true;
+ try{const [ra,rb]=await Promise.all([readDoc(files.d1),readDoc(files.d2)]);
+  if(!ra.length||!rb.length)throw new Error('Não foi possível identificar itens e valores em '+(!ra.length?files.d1.name:files.d2.name)+'. Use colunas como Produto/Descrição, Fornecedor e Valor/Total.');
+  const items=cmp(agg(ra,'n'),agg(rb,'n')),sup=cmp(agg(ra,'f'),agg(rb,'f'));
+  await makePdf(items,sup,ra,rb);msg.textContent='';$('m1').classList.add('on')}
+ catch(e){msg.className='err';msg.textContent='Erro: '+e.message}$('go').disabled=false}
+async function makePdf(items,sup,ra,rb){const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),W=210;let y;const nm=f=>f.name.replace(/\.[^.]+$/,''),N1=nm(files.d1),N2=nm(files.d2),H1=N1.length>13?N1.slice(0,12)+'…':N1,H2=N2.length>13?N2.slice(0,12)+'…':N2;
+ const bg=()=>{d.setFillColor(10,16,32);d.rect(0,0,W,297,'F')};
+ const T=(t,x,yy,s=10,c=[230,236,248],b=false)=>{d.setFontSize(s);d.setTextColor(...c);d.setFont('helvetica',b?'bold':'normal');d.text(String(t),x,yy)};
+ const title=t=>{bg();d.setFillColor(30,58,138);d.rect(0,0,W,22,'F');d.setFillColor(212,160,23);d.rect(0,22,W,1.2,'F');T(t,14,14,15,[255,255,255],true);T('Anterior: '+(N1.length>48?N1.slice(0,47)+'…':N1)+'   |   Atual: '+(N2.length>48?N2.slice(0,47)+'…':N2),14,29,7.5,[143,160,196]);y=36};
+ const trunc=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+ const table=(hd,xs,rows)=>{d.setFillColor(22,33,61);d.rect(10,y-5,190,8,'F');hd.forEach((h,i)=>T(h==='Doc. 1'?H1:h==='Doc. 2'?H2:h,xs[i],y,9,[212,160,23],true));y+=8;
+  rows.forEach((r,j)=>{if(y>280){d.addPage();bg();y=20}if(j%2){d.setFillColor(17,26,48);d.rect(10,y-5,190,7,'F')}r.forEach((c,i)=>T(c,xs[i],y,8.5));y+=7})};
+ // capa
+ bg();d.setFillColor(30,58,138);d.rect(0,90,W,60,'F');d.setFillColor(212,160,23);d.rect(0,150,W,2,'F');
+ T('ANÁLISE DE CUSTOS',W/2-48,115,26,[255,255,255],true);T('Comparativo de custo entre dois documentos',W/2-45,128,12,[212,160,23]);
+ T('Documento 1: '+trunc(files.d1.name,60),20,180,10,[143,160,196]);T('Documento 2: '+trunc(files.d2.name,60),20,188,10,[143,160,196]);
+ T('Gerado em '+new Date().toLocaleString('pt-BR'),20,196,10,[143,160,196]);
+ const tA=ra.reduce((s,r)=>s+r.v,0),tB=rb.reduce((s,r)=>s+r.v,0);
+ T('Total '+trunc(N1,45)+': '+R(tA),20,212,11,[255,255,255],true);T('Total '+trunc(N2,45)+': '+R(tB),20,220,11,[255,255,255],true);T('Variação: '+R(tB-tA)+' ('+P(tA?(tB-tA)/Math.abs(tA)*100:0)+')',20,228,11,[212,160,23],true);
+ const cur=items.filter(i=>i.vb>0);
+ // maiores / menores
+ d.addPage();title('5 MAIORES CUSTOS - '+trunc(N2,38));
+ table(['#','Produto','Fornecedor','Doc. 1','Doc. 2','Var. %'],[12,22,92,122,150,180],[...cur].sort((a,b)=>b.vb-a.vb).slice(0,5).map((i,k)=>[k+1,trunc(i.n,34),trunc(i.f,16),R(i.va),R(i.vb),P(i.p)]));
+ y+=10;T('5 MENORES CUSTOS - '+trunc(N2,38),14,y,15,[212,160,23],true);y+=12;
+ table(['#','Produto','Fornecedor','Doc. 1','Doc. 2','Var. %'],[12,22,92,122,150,180],[...cur].sort((a,b)=>a.vb-b.vb).slice(0,5).map((i,k)=>[k+1,trunc(i.n,34),trunc(i.f,16),R(i.va),R(i.vb),P(i.p)]));
+ // aumentos/diminuições
+ const byD=[...items].sort((a,b)=>b.d-a.d),up=byD.filter(i=>i.d>0).slice(0,5),dn=byD.filter(i=>i.d<0).reverse().slice(0,5);
+ d.addPage();title('PRODUTOS: QUEM AUMENTOU E QUEM DIMINUIU');
+ T('MAIORES AUMENTOS',14,y,12,[212,160,23],true);y+=8;table(['Produto','Doc. 1','Doc. 2','Diferença','Var. %'],[12,90,120,150,180],up.map(i=>[trunc(i.n,40),R(i.va),R(i.vb),R(i.d),P(i.p)]));
+ y+=10;T('MAIORES REDUÇÕES',14,y,12,[96,165,250],true);y+=8;table(['Produto','Doc. 1','Doc. 2','Diferença','Var. %'],[12,90,120,150,180],dn.map(i=>[trunc(i.n,40),R(i.va),R(i.vb),R(i.d),P(i.p)]));
+ const sd=[...sup].sort((a,b)=>b.d-a.d);
+ if(sd.length){y+=10;T('FORNECEDORES: AUMENTO / REDUÇÃO',14,y,12,[212,160,23],true);y+=8;
+  const s=[...sd.filter(i=>i.d>0).slice(0,3),...sd.filter(i=>i.d<0).reverse().slice(0,3)];
+  table(['Fornecedor','Doc. 1','Doc. 2','Diferença','Var. %'],[12,90,120,150,180],s.map(i=>[trunc(i.n,40),R(i.va),R(i.vb),R(i.d),P(i.p)]))}
+ // gráfico
+ const top=[...items].filter(i=>i.va>0&&i.vb>0).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d)).slice(0,10);
+ d.addPage();title('GRÁFICO: VARIAÇÃO PERCENTUAL ENTRE OS ARQUIVOS');
+ if(top.length){const cv=document.createElement('canvas');cv.width=1000;cv.height=560;const ch=new Chart(cv,{type:'bar',data:{labels:top.map(i=>trunc(i.n,18)),datasets:[{data:top.map(i=>+i.p.toFixed(2)),backgroundColor:top.map(i=>i.p>=0?'#d4a017':'#3b82f6')}]},
+  options:{animation:false,responsive:false,plugins:{legend:{display:false},title:{display:true,text:'Variação % (amarelo = aumento, azul = redução)',color:'#e6ecf8',font:{size:20}}},scales:{x:{ticks:{color:'#e6ecf8',font:{size:13}},grid:{color:'#243457'}},y:{ticks:{color:'#e6ecf8',font:{size:14},callback:v=>v+'%'},grid:{color:'#243457'}}}},
+  plugins:[{id:'bg',beforeDraw:c=>{c.ctx.fillStyle='#111a30';c.ctx.fillRect(0,0,c.width,c.height)}}]});
+  d.addImage(cv.toDataURL('image/png'),'PNG',10,32,190,106);ch.destroy();y=148}
+ else{T('Sem itens em comum entre os documentos para gerar o gráfico.',14,40,11);y=60}
+ T('Totais gerais',14,y,12,[212,160,23],true);y+=8;
+ T(trunc(N1,50)+': '+R(tA),14,y,10);y+=6;T(trunc(N2,50)+': '+R(tB),14,y,10);y+=6;T('Variação: '+R(tB-tA)+' ('+P(tA?(tB-tA)/Math.abs(tA)*100:0)+')',14,y,10,[212,160,23],true);
+ // motivos
+ d.addPage();title('MOTIVO DO AUMENTO OU DIMINUIÇÃO DO CUSTO');y=34;
+ [...up.slice(0,5),...dn.slice(0,5)].forEach(i=>{if(y>262){d.addPage();bg();y=20}
+  T(`${trunc(i.n,50)}  (${P(i.p)}  |  ${R(i.d)})`,14,y,10,i.d>=0?[212,160,23]:[96,165,250],true);y+=6;
+  d.splitTextToSize(i.why,180).forEach(l=>{T(l,14,y,9);y+=5});y+=5});
+ T('* Motivos estimados a partir dos dados dos documentos anexados.',14,Math.min(y+4,288),8,[143,160,196]);
+ pdfBlob=d.output('blob');if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(pdfBlob)}
+function closeM(){$('m1').classList.remove('on')}
+function viewPdf(){$('fr').src=pdfUrl;$('m2').classList.add('on')}
+function printPdf(){const w=window.open(pdfUrl,'_blank');if(w){w.addEventListener('load',()=>{try{w.print()}catch(e){}})}else{viewPdf()}}
+function savePdf(){const a=document.createElement('a');a.href=pdfUrl;a.download='analise-de-custos.pdf';document.body.appendChild(a);a.click();a.remove()}
+</script></body></html>
